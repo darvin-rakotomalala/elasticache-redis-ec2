@@ -74,3 +74,38 @@ resource "aws_iam_policy" "app_access" {
   description = "Read Redis/Aurora connection parameters and secrets, read artifacts, write application logs."
   policy      = data.aws_iam_policy_document.app_access.json
 }
+
+#######################################################
+# IAM POLICY - HUMAN ACCESS (SSM PORT FORWARDING)
+#######################################################
+
+# For people, NOT the instance role. Attach to an IAM user/group or SSO permission set so they can
+# tunnel to Aurora through the instances from their workstation. Deliberately not attached to
+# aws_iam_role.app: instances should not be able to start sessions on other instances.
+
+data "aws_iam_policy_document" "ssm_port_forward" {
+  statement {
+    sid     = "StartSessionOnBastions"
+    effect  = "Allow"
+    actions = ["ssm:StartSession"]
+    resources = [
+      "arn:aws:ec2:us-east-1:583524027596:instance/i-063d7a1908fa95d36",
+      "arn:aws:ec2:us-east-1:583524027596:instance/i-0ad10d7dd2a4f575b",
+      "arn:aws:ssm:us-east-1::document/AWS-StartPortForwardingSessionToRemoteHost",
+    ]
+  }
+
+  statement {
+    sid       = "ManageOwnSessions"
+    effect    = "Allow"
+    actions   = ["ssm:TerminateSession", "ssm:ResumeSession"]
+    resources = ["arn:aws:ssm:*:*:session/$${aws:userid}-*"]
+  }
+}
+
+resource "aws_iam_policy" "ssm_port_forward" {
+  name        = "${var.naming_prefix}-ssm-port-forward"
+  path        = "/"
+  description = "Allow SSM port forwarding sessions to the app instances (for human users, not the instance role)."
+  policy      = data.aws_iam_policy_document.ssm_port_forward.json
+}
