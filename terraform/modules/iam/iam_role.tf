@@ -34,10 +34,11 @@ data "aws_iam_policy_document" "app_access" {
     resources = local.connection_secret_arns
   }
 
-  # kms:Decrypt is scoped to calls made on our behalf by Secrets Manager, so the role
-  # cannot use the key to decrypt arbitrary ciphertext directly.
+  # kms:Decrypt is scoped to calls made on our behalf by Secrets Manager (connection secrets)
+  # and S3 (SSE-KMS encrypted JAR artifacts), so the role cannot use the key to decrypt
+  # arbitrary ciphertext directly.
   statement {
-    sid       = "DecryptSecretsOnlyThroughSecretsManager"
+    sid       = "DecryptSecretsAndArtifactsViaService"
     effect    = "Allow"
     actions   = ["kms:Decrypt"]
     resources = [var.kms_key_arn]
@@ -45,7 +46,10 @@ data "aws_iam_policy_document" "app_access" {
     condition {
       test     = "StringEquals"
       variable = "kms:ViaService"
-      values   = ["secretsmanager.${var.primary_region}.amazonaws.com"]
+      values = [
+        "secretsmanager.${var.primary_region}.amazonaws.com",
+        "s3.${var.primary_region}.amazonaws.com",
+      ]
     }
   }
 
