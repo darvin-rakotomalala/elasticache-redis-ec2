@@ -154,6 +154,7 @@ module "iam" {
   ssm_db_writer_endpoint_parameter_arn = module.ssm_parameter.ssm_db_writer_endpoint_parameter_arn
   ssm_redis_endpoint_parameter_arn     = module.ssm_parameter.ssm_redis_endpoint_parameter_arn
   ssm_redis_port_parameter_arn         = module.ssm_parameter.ssm_redis_port_parameter_arn
+  current_partition                    = data.aws_partition.current.partition
 }
 
 #########################################################
