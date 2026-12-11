@@ -1,0 +1,111 @@
+server:
+  port: 8080            # = app_port in the Terraform (ALB target group + security groups)
+  shutdown: graceful
+
+spring:
+  application:
+    name: elasticache-backend
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          lob:
+            non_contextual_creation: 'true'
+          batch_size: '50'
+        session:
+          events:
+            log:
+              LOG_QUERIES_SLOWER_THAN_MS: 500
+    hibernate:
+      ddl-auto: validate
+
+  datasource:
+    driver-class-name: com.amazonaws.secretsmanager.sql.AWSSecretsManagerPostgreSQLDriver
+    url: jdbc-secretsmanager:postgresql://elasticache-redis-dev-aurora.cluster-conyo2aki51n.us-east-1.rds.amazonaws.com:5432/appdb
+    username: elasticache-redis-dev/aurora/master
+
+  main:
+    lazy-initialization: 'true'
+
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+    throw-exception-if-no-handler-found: 'true'
+
+  resources:
+    add-mappings: 'false'
+
+# ---------------------------------------------------------------------------
+# Application settings. Every value can be overridden with an environment
+# variable (relaxed binding), e.g. APP_CACHE_TTL=5m or APP_AWS_REGION=eu-west-1.
+# ---------------------------------------------------------------------------
+app:
+  aws:
+    # true  -> read Redis/Aurora connection info from SSM Parameter Store + Secrets Manager
+    #          (what the EC2 instance profile is allowed to do; this is the deployed mode)
+    # false -> use app.redis.* / app.database.* below (local profile)
+    enabled: true
+    region: ${AWS_REGION:${AWS_DEFAULT_REGION:us-east-1}}
+    ssm: # SSM parameter names (Terraform: /<env>/<project>/...)
+      redis-endpoint: /dev/elasticache-redis/redis/endpoint
+      redis-port: /dev/elasticache-redis/redis/port
+      db-writer-endpoint: /dev/elasticache-redis/db/writer-endpoint
+    secrets: # Secrets Manager names (Terraform: <project>-<env>/...)
+      redis-auth-token: elasticache-redis-dev/redis/auth-token
+      db-credentials: elasticache-redis-dev/aurora/master
+
+  redis:
+    tls: true             # transit_encryption_mode = required
+    cluster-mode: true    # cluster-enabled = yes (connect through the configuration endpoint)
+    command-timeout: 2s
+    # host / port / password are only used when app.aws.enabled=false
+
+  database:
+    ssl-mode: require     # Aurora parameter group sets rds.force_ssl=1
+    pool-size: 10
+    # jdbc-url / username / password are only used when app.aws.enabled=false
+
+  cache:
+    ttl: 10m              # TTL for every cached Persons entry
+
+  lab: # "Lab 2" cache-vs-database timing demo (see /lab/persons/count)
+    ttl: 30s
+    simulated-db-delay: 0s   # set to 10s to reproduce the sleep(10) of the Python lab
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+cors:
+  allowed:
+    origins: '*'
+
+application:
+  description: '@project.description@'
+  name: '@project.artifactId@'
+
+build:
+  timestamp: '@maven.build.timestamp@'
+  version: '@project.version@'
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
+    org.hibernate.SQL_SLOW: INFO
