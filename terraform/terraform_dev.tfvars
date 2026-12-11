@@ -35,3 +35,4 @@ alarm_email_addresses   = ["darvintojo@gmail.com"]
 app_instance_type       = "t3.large"
 log_retention_days      = 30
 health_check_path       = "/health"
+acm_certificate_arn     = ""

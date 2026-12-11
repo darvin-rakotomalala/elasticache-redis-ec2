@@ -17,6 +17,7 @@ module "alb" {
   app_port                          = var.app_port
   health_check_path                 = var.health_check_path
   log_retention_days                = var.log_retention_days
+  acm_certificate_arn               = var.acm_certificate_arn
 }
 
 #########################################################

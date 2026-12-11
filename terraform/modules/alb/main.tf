@@ -166,24 +166,50 @@ resource "aws_lb_target_group_attachment" "app" {
   port             = var.app_port
 }
 
+############################################################################
+# Listeners
+# - With an ACM certificate: HTTP redirects to HTTPS, HTTPS forwards to the app.
+# - Without one (var.acm_certificate_arn = ""): HTTP forwards straight to the
+#   app so the target group is in use and the instances can receive traffic.
+############################################################################
+locals {
+  https_enabled = var.acm_certificate_arn != ""
+}
+
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.app.arn
   port              = 80
   protocol          = "HTTP"
 
-  default_action {
-    type = "redirect"
+  # Certificate available: redirect HTTP -> HTTPS
+  dynamic "default_action" {
+    for_each = local.https_enabled ? [1] : []
 
-    redirect {
-      port        = "443"
-      protocol    = "HTTPS"
-      status_code = "HTTP_301"
+    content {
+      type = "redirect"
+
+      redirect {
+        port        = "443"
+        protocol    = "HTTPS"
+        status_code = "HTTP_301"
+      }
+    }
+  }
+
+  # No certificate yet: forward to the target group
+  dynamic "default_action" {
+    for_each = local.https_enabled ? [] : [1]
+
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.app.arn
     }
   }
 }
 
-/*
 resource "aws_lb_listener" "https" {
+  count = local.https_enabled ? 1 : 0
+
   load_balancer_arn = aws_lb.app.arn
   port              = 443
   protocol          = "HTTPS"
@@ -195,4 +221,3 @@ resource "aws_lb_listener" "https" {
     target_group_arn = aws_lb_target_group.app.arn
   }
 }
-*/

@@ -181,3 +181,8 @@ variable "jar_object_key" {
   description = "S3 key of the JAR. Must match JAR_NAME in the workflow and user_data.sh"
   type        = string
 }
+
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN for the HTTPS listener. Leave empty to serve HTTP only."
+  type        = string
+}

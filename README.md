@@ -82,17 +82,17 @@ Scrolling down, I saw the individual cache nodes, too.
 
 **Log into an Amazon EC2 instance and write into the ElastiCache cluster using Python**
 
-I selected the Amazon EC2 instance named `app-4-server-write` and connect via Session Manager. I could log into the
+I selected the Amazon EC2 instance named `elasticache-redis-dev-writer` and connect via Session Manager. I could log into the
 Amazon EC2 instance since I had the correct AWS-managed policy and appropriate security group rule attached to the
 Amazon EC2 instance.
-After logging in, I navigated to the `/opt/app` folder and ran the ls command. I could see the user data generated
+After logging in, I navigated to the `/opt/app` folder and ran the `ls` command. I could see the user data generated
 `write_cache.py` file. I ran `python3 write_cache.py`, which prompted me to enter a City name.
 
         SCREENSHOT
 
 **Log into another Amazon EC2 instance and read from the ElastiCache cluster using Python**
 
-I repeated the same steps on the other Amazon EC2 instances – `app-4-server-read` and logged in via Session Manager.
+I repeated the same steps on the other Amazon EC2 instances – `elasticache-redis-dev-reader` and logged in via Session Manager.
 Then, I navigated to the `/opt/app` folder and ran the Python file `python3 read_cache.py`. And the correct value was
 printed.
 As part of the execution, the Python script connected to the ElastiCache cluster and read the value the other Python
@@ -104,11 +104,16 @@ You can iterate through Steps multiple times with different values. And that bri
 
 ### API testing with Postman
 
-| Method | Endpoint            | Description            |
-|--------|---------------------|------------------------|
-| GET    | `alb-dns/health`    | Health Check Endpoint  |
-| POST   | `alb-dns/tutorials` | Create new Tutorial    |
-| GET    | `alb-dns/tutorials` | Retrieve all Tutorials |
+| Method | Path                            | Description                                              |
+|--------|---------------------------------|----------------------------------------------------------|
+| GET    | `/health`                       | ALB health check (shallow, always 200)                   |
+| GET    | `/health/dependencies`          | Redis + Aurora check (200 / 503)                         |
+| POST   | `/persons`                      | Create. `personId` optional (next free id is used)       |
+| GET    | `/persons/{id}`                 | Read via cache. Header `X-Cache: HIT` or `MISS`          |
+| GET    | `/persons?city=&page=0&size=20` | List straight from the database (`X-Total-Count` header) |
+| PUT    | `/persons/{id}`                 | Update (database + cache refresh)                        |
+| DELETE | `/persons/{id}`                 | Delete (database + cache evict)                          |
+| GET    | `/lab/persons/count?city=`      | Java version of the Python "Lab 2" timing demo           |
 
 > You will see that the files do not contain any sensitive values, such as the ElastiCache endpoint or the auth_token.
 > Access to those is managed via the IAM role attached to the Amazon EC2 instance.
@@ -118,7 +123,7 @@ You can iterate through Steps multiple times with different values. And that bri
 To destroy all resources:
 
 ```bash
-terraform destroy -var-file="terraform.tfvars" -auto-approve
+terraform destroy -var-file="terraform_dev.tfvars" -auto-approve
 ```
 
 ---
