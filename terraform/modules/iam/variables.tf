@@ -73,3 +73,9 @@ variable "log_group_app_arn" {
   description = "ARN of the application CloudWatch log group. Use it to scope logs:PutLogEvents in the instance role."
   type        = string
 }
+
+variable "current_partition" {
+  description = "Current partition account ID"
+  type        = string
+  # default = data.aws_partition.current.partition
+}
