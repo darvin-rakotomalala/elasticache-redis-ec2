@@ -64,7 +64,7 @@ variable "instance_app" {
   type        = map(string)
 }
 
-# variable "acm_certificate_arn" {
-#   description = "Validated ACM certificate (same region) for the ALB HTTPS listener."
-#   type        = string
-# }
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN for the HTTPS listener. Leave empty to serve HTTP only."
+  type        = string
+}

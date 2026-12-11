@@ -32,9 +32,6 @@ dnf install -y \
   amazon-cloudwatch-agent
 
 echo "The region value is ${Region}"
-local_elasticache_ep="${elasticache_ep}"
-local_auth_token="${elasticache_auth_token}"
-local_elasticache_ep_port="${elasticache_ep_port}"
 
 # AWS CLI v2 is preinstalled on AL2023 (/usr/bin/aws); only install if missing
 command -v aws >/dev/null 2>&1 || dnf install -y awscli-2
@@ -48,11 +45,24 @@ python3 -m venv /opt/venv
 systemctl enable --now amazon-ssm-agent
 
 ############################################
-# 3. Dedicated service user and directories (no login, no home)
+# 3. Dedicated service user, directories and ElastiCache config for the Python scripts
 ############################################
 id -u "$APP_USER" >/dev/null 2>&1 || \
   useradd --system --user-group --no-create-home --shell /sbin/nologin "$APP_USER"
 install -d -o "$APP_USER" -g "$APP_USER" -m 0750 "$APP_DIR" "$LOG_DIR"
+
+# Read by write_cache.py, read_cache.py and scrypt_test.py.
+# Quoted heredoc: Terraform fills in the template variables at render time and
+# bash does not expand anything in them. This must come AFTER the user/group
+# exists, because of the chown below.
+cat > /etc/default/elasticache-app << 'EOF'
+AWS_REGION=${Region}
+local_elasticache_ep=${elasticache_ep}
+local_elasticache_ep_port=${elasticache_ep_port}
+local_auth_token=${elasticache_auth_token}
+EOF
+chown root:"$APP_USER" /etc/default/elasticache-app
+chmod 0640 /etc/default/elasticache-app
 
 ############################################
 # 4. Application environment + JAR fetch script

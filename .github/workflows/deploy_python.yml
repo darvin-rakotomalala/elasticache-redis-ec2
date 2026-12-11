@@ -68,8 +68,8 @@ jobs:
       fail-fast: true   # Stop the rollout if an instance fails, so the rest keep the old version
       matrix:
         instance_id:
-          - i-0adcac78d03d82df6
-          - i-043f419f5dee8df9e
+          - i-063d7a1908fa95d36
+          - i-0ad10d7dd2a4f575b
     env:
       INSTANCE_ID: ${{ matrix.instance_id }}
     steps:
