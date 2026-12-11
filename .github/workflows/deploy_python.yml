@@ -45,12 +45,12 @@ jobs:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Upload Scrypt to S3
+      - name: Upload Script to S3
         run: |
-          aws s3 cp ${{ env.WORKING_DIR }}/ --recursive \
-            s3://${{ env.S3_BUCKET }}/ \
+          aws s3 cp "${WORKING_DIR}/" "s3://${S3_BUCKET}/" \
+            --recursive \
             --sse aws:kms \
-            --sse-kms-key-id ${{ env.KMS_KEY_ARN }}
+            --sse-kms-key-id "${KMS_KEY_ARN}"
 
   # ---------------------------------------------------------------------
   # Step 2 - Deploy the Python Script from S3 onto each EC2 instance via SSM
