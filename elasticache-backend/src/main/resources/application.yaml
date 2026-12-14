@@ -30,9 +30,6 @@ spring:
     url: jdbc-secretsmanager:postgresql://elasticache-redis-dev-aurora.cluster-conyo2aki51n.us-east-1.rds.amazonaws.com:5432/appdb
     username: elasticache-redis-dev/aurora/master-credentials
 
-  main:
-    lazy-initialization: 'true'
-
   mvc:
     pathmatch:
       matching-strategy: ant_path_matcher
