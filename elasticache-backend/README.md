@@ -1,299 +1,86 @@
-## Integrate Spring Boot application with Spring Cloud, Redis, and AWS ElastiCache Redis
+# Integrate Spring Boot application with Spring Cloud, Redis, and AWS ElastiCache Redis
 
-Spring Boot 4 (Java 21) CRUD REST API for `sattu_schema.Persons` with **cache-aside** caching in **Amazon ElastiCache
-for Redis** and persistence in **Aurora PostgreSQL**. Built to run on the infrastructure in your Terraform plan (EC2 +
-ALB + ElastiCache + Aurora).
+A **Spring Boot 4 (Java 21)** CRUD REST API for `sattu_schema.Persons`, with **cache-aside** caching in **Amazon
+ElastiCache for Redis** and persistence in **Aurora PostgreSQL**. It is built to run on the infrastructure in
+the Terraform plan (EC2 + ALB + ElastiCache + Aurora).
 
 ```
 GET /persons/{id}  ->  Redis (hit? return)  ->  miss: Aurora  ->  store in Redis (TTL 10 min)  ->  return
 ```
 
-### Introduction
+---
 
-In cloud-native applications today, distributed caching is a key mechanism that enhances performance and scalability.
-Such architectures are prevalent in systems built on microservices, where service data management can be an uphill task.
-As applications grow, databases become one of the biggest performance bottlenecks.
+## 📖 Introduction
+
+In cloud-native applications, distributed caching is a key mechanism for performance and scalability, especially in
+microservice systems where managing service data can be difficult. As applications grow, databases become one of the
+biggest performance bottlenecks.
 
 Every user request that directly hits the database increases:
 
-* Response time
-* CPU utilization
-* Database connections
-* Infrastructure cost
+* ⏳ Response time
+* 🔥 CPU utilization
+* 🔌 Database connections
+* 💸 Infrastructure cost
 
-Instead of querying the database repeatedly, applications store frequently accessed data in memory.
+Instead of querying the database repeatedly, applications store frequently accessed data in memory. **Amazon ElastiCache
+for Redis** is AWS's fully managed in-memory caching service, providing extremely fast data access
+with microsecond latency.
 
-**Amazon ElastiCache for Redis** is AWS's fully managed in-memory caching service that provides extremely fast data
-access with microsecond latency.
+---
 
-In this project, we will integrate Spring Boot with Amazon ElastiCache Redis and implement enterprise caching using
-Spring Cache.
+## 🎯 Project Objectives
 
-### Why Distributed Caching?
+| # | Objective                                                                | Success measure                                                                       |
+|---|--------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| 1 | 🧩 Provide a CRUD REST API for `Persons`, persisted in Aurora PostgreSQL | Create, read, list, update and delete work through the ALB                            |
+| 2 | ⚡ Serve repeated reads from Redis using the cache-aside pattern         | First read returns `X-Cache: MISS`, the next returns `X-Cache: HIT`                   |
+| 3 | 🔄 Keep the cache consistent and never depend on it                      | Updates refresh the entry, deletes evict it, and requests still work if Redis is down |
+| 4 | 📈 Scale and stay available on Amazon ElastiCache                        | Cluster mode partitions data across shards, with replicas for failover                |
 
-Amazon ElastiCache is a fully managed, Valkey-, Memcached-, and Redis OSS-compatible service that delivers real-time,
-cost-optimized performance for modern applications with 99.99% SLA availability. ElastiCache speeds up application
-performance, scaling to millions of operations per second with microsecond response time.
+---
 
-A distributed cache allows simultaneous access for several microservices or instances of an application. It cuts out on
-the need for sending the same request for data to the underlying database or source repeatedly, thus increasing response
-times and putting more load on the system. For instance, results of frequently queried data like user profiles or
-product details can massively decrease latency and reduce pressure on the database.
+## 🏰 Architecture
 
-With the growing traffic, the frequency of database queries started to increase, which slowed the application. The
-solution? A distributed cache built upon Spring Cloud, which leverages Redis and AWS ElastiCache.
+### 🌐 High-Level Architecture
 
-### Why Caching?
+![High-Level Architecture.png](High-Level%20Architecture.png)
 
-Without caching:
+### 🏭 Production Architecture
 
-```
-User Request
-↓
-Spring Boot
-↓
-Database
-↓
-Response
+![Production Architecture.png](Production%20Architecture.png)
 
-```
+---
 
-Every request goes to the database.
+## 🏁 Getting Started
 
-Problems:
+### 📋 Prerequisites
 
-* High latency
-* Database overload
-* Slow APIs
-* Higher infrastructure cost
+* ☕ Java 21
+* 🍃 Spring Boot 4 and Spring Data JPA
+* 🧰 AWS SDK and Spring Cloud AWS
+* 📦 Maven 3.6+
+* 🐘 PostgreSQL
+* 🔑 An AWS account with resource access, and the AWS CLI
 
-### With Redis Cache
-
-```
-User Request
-↓
-Spring Boot
-↓
-Redis Cache
-↓
-Database (Only if Cache Miss)
-
-```
-
-Benefits:
-
-* Faster response
-* Lower database load
-* Better scalability
-* Improved user experience
-
-### What is Amazon ElastiCache?
-
-Amazon ElastiCache is a fully managed in-memory caching service.
-
-Supported engines:
-
-* Redis
-* Memcached
-
-Redis is the most popular option for Spring Boot applications.
-
-### Redis Characteristics
-
-* In-memory database
-* Key-Value store
-* Extremely fast
-* Supports TTL
-* Supports Pub/Sub
-* Supports Streams
-* Supports Transactions
-* Supports Persistence
-
-### Leveraging AWS ElastiCache for Scaling
-
-By using AWS Elasticache, we were able to scale the cache dynamically. ElastiCache handles horizontal scaling and
-ensures that Redis can handle high throughput as the traffic increases. With cluster mode enabled, Redis automatically
-partitions the data across multiple nodes, providing better fault tolerance and throughput.
-
-### High-Level Architecture
-
-      ARCHITECTURE
-
-### Production Architecture
-
-      ARCHITECTURE
-
-### Real-Time Use Cases
-
-Redis is commonly used for:
-
-* User Sessions
-* Product Catalog
-* OTP Storage
-* Shopping Cart
-* API Response Cache
-* Leaderboards
-* Authentication Tokens
-* Frequently Accessed Data
-
-### Cache Aside Pattern
-
-Most commonly used caching strategy.
-
-      ARCHITECTURE
-
-Flow:
-
-* Check Redis
-* Cache Hit → Return
-* Cache Miss → Query Database
-* Store in Redis
-* Return Response
-
-### Cache Hit
-
-```
-Request
-↓
-Redis
-↓
-Data Found
-↓
-Return Response
-```
-
-Very fast.
-
-### Cache Miss
-
-```
-Request
-↓
-Redis
-↓
-No Data
-↓
-Database
-↓
-Redis
-↓
-Response
-```
-
-### Read Through Cache
-
-* Application requests data.
-* Cache automatically loads data from database.
-* Useful in managed caching systems.
-
-### Write Through Cache
-
-```
-Application
-↓
-Redis
-↓
-Database
-```
-
-Both cache and database stay synchronized.
-
-### Write Behind Cache
-
-```
-Application
-↓
-Redis
-↓
-Background Sync
-↓
-Database
-```
-
-Improves write performance.
-
-### Cache TTL
-
-TTL
-Time To Live
-Example:
-
-```
-User Profile
-↓
-Cache
-↓
-30 Minutes
-
-```
-
-After expiration:
-
-Redis removes the entry automatically.
-
-### Cache Eviction
-
-Redis removes old data when memory is full.
-
-Policies include:
-
-* LRU
-* LFU
-* FIFO
-* Random
-
-Most applications use:
-
-LRU
-
-Least Recently Used.
-
-### ElastiCache Components
-
-         TAB
-
-### Real-World Impact
-
-Here’s a look at the improvements we saw after implementing Redis for caching:
-
-1. **Improved Response Times**: By caching the results of database queries (e.g., user data, product details), we
-   reduced the load on the database and improved response times, making the application more responsive.
-2. **Reduced Database Load**: Frequently queried data no longer hit the database on every request, freeing up database
-   resources for more critical tasks.
-3. **Automatic Scaling with Elasticache**: AWS Elasticache made it easy to scale the Redis cache based on demand. We
-   didn’t need to manually manage Redis clusters, and AWS automatically scaled the infrastructure as traffic increased.
-
-### Pre-requisites
-
-***
-
-* Java 21
-* Spring Boot 4
-* Spring Data JPA
-* AWS SDK and AWS Spring Cloud
-* Maven 3+
-* PostgreSQL
-* AWS account with resource access
-* AWS CLI
-
-**Dependencies**
+### 🧱 Dependencies
 
 * Spring Web
 * Spring Data Redis
-* Cache
-* Actuator
+* Spring Cache
+* Spring Boot Actuator
 
-### Architecture overview
+### 🔧 Run the application
 
-***
+```bash
+mvn spring-boot:run
+```
 
-<img src="Spring_Boot_ElastiCache.png" alt="Spring Boot Architecture" width="350">
+The application needs network access to Redis and Aurora, which are in private subnets.
 
-### Run & Test REST API
+---
 
-***
-
-* Run application `mvn spring-boot:run`
+## 🧩 Objective 1: CRUD REST API
 
 | Method | Path                            | Description                                              |
 |--------|---------------------------------|----------------------------------------------------------|
@@ -306,14 +93,15 @@ Here’s a look at the improvements we saw after implementing Redis for caching:
 | DELETE | `/persons/{id}`                 | Delete (database + cache evict)                          |
 | GET    | `/lab/persons/count?city=`      | Java version of the Python "Lab 2" timing demo           |
 
-Errors are RFC 9457 problem JSON (400 validation, 404 not found, 409 conflict).
+Errors are returned as RFC 9457 problem JSON (400 validation, 404 not found, 409 conflict).
 
-* Health Check: ```GET http://<alb-dns>/health```
-* Create Persons: ```POST http://<alb-dns>/persons```
-* Get Persons: ```GET http://<alb-dns>/persons/{id}```
+### 🧪 Test the API
 
-```
-# list: should return the 100 seeded rows' first page
+```bash
+# health check
+curl -i http://<alb-dns>/health
+
+# list: first 5 of the 100 seeded rows
 curl -i "http://<alb-dns>/persons?size=5"
 
 # create: id is generated; expect 201, personId 101, and a Location header
@@ -321,106 +109,144 @@ curl -i -X POST http://<alb-dns>/persons \
   -H "Content-Type: application/json" \
   -d '{"fullName":"Test User","city":"Quebec"}'
 
-# create with an id: expect 400
-curl -i -X POST http://<alb-dns>/persons \
-  -H "Content-Type: application/json" \
-  -d '{"personId":5,"fullName":"Nope"}'
-
 # read twice: first X-Cache: MISS, then X-Cache: HIT (if create cached it, the first may already be HIT)
 curl -i http://<alb-dns>/persons/101
 ```
 
-1. checks Redis (`redisTemplate.opsForValue().get(key)`), returns on a **hit**
-2. on a **miss** calls the database loader
-3. stores the result with `redisTemplate.opsForValue().set(key, json, ttl)`, **TTL = 10 minutes** (`app.cache.ttl`)
+![Get Persons.png](Get%20Persons.png)
 
+---
+
+## ⚡ Objective 2: Cache-Aside with Redis
+
+Cache-aside is the most commonly used caching strategy: the application manages both the cache and the database.
+
+![Cache Aside Pattern.png](Cache%20Aside%20Pattern.png)
+
+1. 🔎 Check Redis (`redisTemplate.opsForValue().get(key)`) and return on a **hit**
+2. 💾 On a **miss**, call the database loader
+3. 📥 Store the result with `redisTemplate.opsForValue().set(key, json, ttl)`, **TTL = 10 minutes** (`app.cache.ttl`)
+4. 📤 Return the response
+
+| ✅ Cache hit                            | ❌ Cache miss                                         |
+|-----------------------------------------|-------------------------------------------------------|
+| Request → Redis → data found → response | Request → Redis → no data → Aurora → Redis → response |
+| Very fast                               | Slower once, then cached                              |
+
+---
+
+## 🔄 Objective 3: Cache Consistency and Resilience
+
+`PersonsService` handles the rest of the CRUD lifecycle:
+
+| Operation | Database | Cache             |
+|-----------|----------|-------------------|
+| Create    | Insert   | Refresh the entry |
+| Update    | Update   | Refresh the entry |
+| Delete    | Delete   | Evict the entry   |
+
+🛟 If Redis is unreachable, the request is served from the database. The cache is best-effort, never a hard dependency.
+
+💡 **Spring Cache equivalents:** the same behaviour can be expressed declaratively with annotations.
+
+```java
+@CachePut("persons")    // updates the cached entry
+@CacheEvict("persons")  // removes the cached entry, useful after delete
 ```
-First request
-↓
-Database
-↓
-Redis
 
-Second request
-↓
-Redis
-```
+---
 
-`PersonsService` adds the rest of the CRUD lifecycle: create/update refresh the cached entry, delete evicts it.
-If Redis is unreachable the request is served from the database (cache is best-effort, never a hard dependency).
+## 📈 Objective 4: Scaling and Availability
 
-* Update Persons: ```PUT http://alb-dns/persons/{id}```
+Amazon ElastiCache is a fully managed service compatible with Valkey, Memcached and Redis OSS. A distributed cache lets
+several application instances share the same cached data, which reduces repeated database queries.
 
-```
-// Cache Put - Updates cache immediately.
-@CachePut("persons")
-```
+* 🧱 **Cluster mode:** data is partitioned across shards for higher throughput.
+* 🔁 **Replicas:** each shard can fail over to a replica.
+* ↔️ **Scaling:** add shards or replicas, or change the node type. Node-based clusters can also use auto scaling, which
+  has to be configured.
 
-* Delete Persons: ```DELETE http://alb-dns/persons/{id}```
+| Component              | Description              |
+|:-----------------------|:-------------------------|
+| 🏰 **Cluster**         | The Redis deployment     |
+| 🖥️ **Node**            | A Redis server           |
+| ✍️ **Primary**         | Handles reads and writes |
+| 👓 **Replica**         | Read only                |
+| 🔗 **Endpoint**        | Connection address       |
+| ⚙️ **Parameter Group** | Redis settings           |
 
-```
-// Cache Evict
-@CacheEvict("persons")
+### 🌟 Impact of caching
 
-// Removes cached object.
-// Useful after delete.
-```
+1. ⚡ **Faster responses:** cached query results are returned without a database round trip.
+2. 📉 **Lower database load:** frequently requested data no longer hits the database on every request.
+3. 🛠️ **Less operational work:** ElastiCache manages the Redis nodes, patching and failover.
 
-Flow
+---
 
-      ARCHITECTURE
+## 📚 Caching Concepts
 
-## Best Practices
+### 🤔 Why caching?
 
-* Cache frequently accessed data
-* Never cache everything
-* Use TTL
-* Evict stale cache
-* Monitor hit ratio
-* Keep Redis private
-* Enable encryption
-* Use Spring Cache abstraction
-* Use RedisTemplate for advanced operations
-* Use replication for HA
-* Avoid very large objects
-* Use CloudWatch alarms
+| 🐢 Without caching                                      | 🚀 With Redis                                             |
+|---------------------------------------------------------|-----------------------------------------------------------|
+| User → Spring Boot → Database → Response                | User → Spring Boot → Redis → Database (only on a miss)    |
+| High latency, database overload, slow APIs, higher cost | Faster responses, lower database load, better scalability |
 
-### Best Practices for Distributed Caching
+### 🧠 Redis characteristics
 
-To ensure that our caching strategy was effective and efficient, we followed several best practices:
+In-memory key-value store · very fast · TTL · Pub/Sub · Streams · transactions · optional persistence
 
-1. **Set Appropriate TTL (Time-to-Live)**: We configured a TTL for all cached data to prevent serving stale data. For
-   example, cached user profiles were set to expire after 15 minutes to ensure that updated information was reflected in
-   the cache.
-2. Eviction Policy: We configured Redis with the **LRU (Least Recently Used)** eviction policy to ensure that when the
-   cache was full, the least frequently accessed data was evicted first, preventing memory bloat.
-3. **Consistency Between Cache and Database**: We used a **cache-aside** strategy where our application was responsible
-   for reading and writing data to both the cache and the database. We also implemented cache invalidation logic to keep
-   the cache consistent with the database when data was updated.
-4. **Use Redis Clustering for High Availability**: Redis’ clustering capabilities ensured that our cache could handle
-   more data and traffic without performance degradation. Elasticache handled the complexity of managing clusters, which
-   allowed us to focus on business logic.
+### 💼 Real-time use cases
 
-## Summary
+User sessions · product catalog · OTP storage · shopping carts · API response cache · leaderboards · authentication
+tokens · frequently accessed data
 
-***
+### 🗂️ Other caching strategies
 
-Amazon ElastiCache Redis is one of the most valuable performance optimization services for enterprise Spring Boot
-applications. When used correctly, it can dramatically reduce database load, lower response times, and improve
-scalability.
+| Strategy             | How it works                                                                                 |
+|----------------------|----------------------------------------------------------------------------------------------|
+| 📖 **Read-through**  | The application asks the cache, which loads from the database itself                         |
+| ✏️ **Write-through** | Writes go to the cache and then synchronously to the database, keeping both in step          |
+| 🕓 **Write-behind**  | Writes go to the cache and reach the database later in the background, improving write speed |
 
-By implementing distributed caching with Spring Cloud, Redis, and AWS ElastiCache, we were able to significantly improve
-our application’s performance and scalability. The solution helped reduce database load, improve response times, and
-scale automatically as the application grew.
+### ⏰ TTL (Time To Live)
 
-If you are building microservices on the cloud and want to improve your application's performance, Redis is an excellent
-solution for caching. It integrates seamlessly with Spring, and by using AWS Elasticache, you can offload infrastructure
-management while focusing on building great features.
+A TTL sets how long an entry stays in the cache. When it expires, Redis removes the entry automatically.
 
-## Notes / next steps
+### 🧹 Cache eviction
 
-* No authentication on the API: add Spring Security before exposing it publicly.
-* Secrets Manager rotation of the Aurora password requires an app restart (pool credentials are read once at startup).
-* `sslmode=require` encrypts but does not verify the server certificate; use `verify-full` with the RDS CA bundle to
-  harden.
-* Reads could use the Aurora reader endpoint (`/dev/elasticache-redis/db/reader-endpoint`, already allowed by IAM).
+When memory is full, Redis removes entries according to its eviction policy, such as **LRU** (Least Recently Used),
+**LFU** (Least Frequently Used) or **random**. LRU is a common choice.
+
+---
+
+## ✅ Best Practices
+
+* 🎯 Cache frequently accessed data, not everything
+* ⏰ Set TTLs to limit stale data
+* 🔄 Invalidate or refresh entries when data changes
+* 🧹 Choose an eviction policy suited to the workload
+* 📦 Avoid very large objects
+* 🧰 Use the Spring Cache abstraction, and `RedisTemplate` for advanced operations
+* 🔐 Keep Redis private and enable encryption
+* 🔁 Use replication for high availability
+* 📊 Monitor the hit ratio and set CloudWatch alarms
+
+---
+
+## 🔭 Next Steps
+
+* 🔒 The API has no authentication: add Spring Security before exposing it publicly.
+* 🔑 Rotation of the Aurora password requires an application restart, because pool credentials are read once at startup.
+* 🛡️ `sslmode=require` encrypts but does not verify the server certificate: use `verify-full` with the RDS CA bundle.
+* 📚 Reads could use the Aurora reader endpoint (`/dev/elasticache-redis/db/reader-endpoint`, already allowed by IAM).
+
+---
+
+## 📝 Summary
+
+Amazon ElastiCache for Redis is a valuable performance service for Spring Boot applications. Used well, it reduces
+database load, lowers response times and improves scalability.
+
+This project combines Spring Boot, Redis and Aurora PostgreSQL so that repeated reads come from memory while the
+database remains the system of record. AWS manages the cache infrastructure, so you can focus on building features.

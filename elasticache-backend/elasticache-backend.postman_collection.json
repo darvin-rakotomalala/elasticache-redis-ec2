@@ -1,7 +1,7 @@
 {
 	"info": {
-		"_postman_id": "4bfa77d3-e489-4091-8379-51d2749e293f",
-		"name": "s3-three-tier-web-app",
+		"_postman_id": "e86cea3f-5c13-4333-ae0a-af2405d5eb63",
+		"name": "elasticache-backend",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"_exporter_id": "13359435"
 	},
@@ -12,11 +12,13 @@
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "https://api.cloudwithdarvin.com/health",
-					"protocol": "https",
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/health",
+					"protocol": "http",
 					"host": [
-						"api",
-						"cloudwithdarvin",
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
 						"com"
 					],
 					"path": [
@@ -27,13 +29,36 @@
 			"response": []
 		},
 		{
-			"name": "Create Tutorial",
+			"name": "Health Check dependencies",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/health/dependencies",
+					"protocol": "http",
+					"host": [
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
+						"com"
+					],
+					"path": [
+						"health",
+						"dependencies"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Create persons",
 			"request": {
 				"method": "POST",
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n    \"title\": \"Test POST REST APIs\",\n    \"description\": \"My test POST Build REST APIs\",\n    \"published\": false\n}",
+					"raw": "{\n    \"fullName\": \"Test User\",\n    \"city\": \"Quebec\"\n}",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -41,69 +66,89 @@
 					}
 				},
 				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials",
-					"protocol": "https",
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/persons",
+					"protocol": "http",
 					"host": [
-						"api",
-						"cloudwithdarvin",
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
 						"com"
 					],
 					"path": [
-						"tutorials"
+						"persons"
 					]
 				}
 			},
 			"response": []
 		},
 		{
-			"name": "Retrieve all Tutorials",
+			"name": "Get Person by id",
 			"request": {
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials",
-					"protocol": "https",
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/persons/101",
+					"protocol": "http",
 					"host": [
-						"api",
-						"cloudwithdarvin",
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
 						"com"
 					],
 					"path": [
-						"tutorials"
+						"persons",
+						"101"
 					]
 				}
 			},
 			"response": []
 		},
 		{
-			"name": "Retrieve Tutorial by id",
+			"name": "Get Person by city",
 			"request": {
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials/1",
-					"protocol": "https",
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/persons?city=&page=0&size=20",
+					"protocol": "http",
 					"host": [
-						"api",
-						"cloudwithdarvin",
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
 						"com"
 					],
 					"path": [
-						"tutorials",
-						"1"
+						"persons"
+					],
+					"query": [
+						{
+							"key": "city",
+							"value": ""
+						},
+						{
+							"key": "page",
+							"value": "0"
+						},
+						{
+							"key": "size",
+							"value": "20"
+						}
 					]
 				}
 			},
 			"response": []
 		},
 		{
-			"name": "Update Tutorial",
+			"name": "Update persons",
 			"request": {
 				"method": "PUT",
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n    \"description\": \"My test PUT Build REST APIs\",\n    \"published\": true,\n    \"title\": \"Test PUT REST APIs\"\n}",
+					"raw": "{\n    \"personId\": 101,\n    \"fullName\": \"Test Update User\",\n    \"city\": \"Quebec City\"\n}",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -111,103 +156,70 @@
 					}
 				},
 				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials/1",
-					"protocol": "https",
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/persons/101",
+					"protocol": "http",
 					"host": [
-						"api",
-						"cloudwithdarvin",
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
 						"com"
 					],
 					"path": [
-						"tutorials",
-						"1"
+						"persons",
+						"101"
 					]
 				}
 			},
 			"response": []
 		},
 		{
-			"name": "Delete Tutorial by Id",
+			"name": "Delete Person by Id",
 			"request": {
 				"method": "DELETE",
 				"header": [],
 				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials/1",
-					"protocol": "https",
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/persons/{id}",
+					"protocol": "http",
 					"host": [
-						"api",
-						"cloudwithdarvin",
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
 						"com"
 					],
 					"path": [
-						"tutorials",
-						"1"
+						"persons",
+						"{id}"
 					]
 				}
 			},
 			"response": []
 		},
 		{
-			"name": "Delete all Tutorials",
-			"request": {
-				"method": "DELETE",
-				"header": [],
-				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials",
-					"protocol": "https",
-					"host": [
-						"api",
-						"cloudwithdarvin",
-						"com"
-					],
-					"path": [
-						"tutorials"
-					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "Find all published Tutorials",
+			"name": "Get count Person",
 			"request": {
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials/published",
-					"protocol": "https",
+					"raw": "http://elasticache-redis-dev-alb-71992860.us-east-1.elb.amazonaws.com/lab/persons/count?city=Quebec City",
+					"protocol": "http",
 					"host": [
-						"api",
-						"cloudwithdarvin",
+						"elasticache-redis-dev-alb-71992860",
+						"us-east-1",
+						"elb",
+						"amazonaws",
 						"com"
 					],
 					"path": [
-						"tutorials",
-						"published"
-					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "find all Tutorials which title contains keyword",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "https://api.cloudwithdarvin.com/tutorials?title=Test",
-					"protocol": "https",
-					"host": [
-						"api",
-						"cloudwithdarvin",
-						"com"
-					],
-					"path": [
-						"tutorials"
+						"lab",
+						"persons",
+						"count"
 					],
 					"query": [
 						{
-							"key": "title",
-							"value": "Test"
+							"key": "city",
+							"value": "Quebec City"
 						}
 					]
 				}
