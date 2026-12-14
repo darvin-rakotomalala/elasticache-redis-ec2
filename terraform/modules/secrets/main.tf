@@ -14,7 +14,7 @@ resource "random_password" "db_master" {
 }
 
 resource "aws_secretsmanager_secret" "db_credentials" {
-  name                    = "${var.naming_prefix}/aurora/master"
+  name                    = "${var.naming_prefix}/aurora/master-credentials"
   description             = "Aurora PostgreSQL master credentials"
   kms_key_id              = var.kms_key_arn
   recovery_window_in_days = var.environment == "prod" ? 30 : 7

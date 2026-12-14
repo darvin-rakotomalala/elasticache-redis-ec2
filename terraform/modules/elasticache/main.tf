@@ -3,7 +3,7 @@
 ###########################################
 
 resource "aws_secretsmanager_secret" "auth" {
-  name                    = "${var.naming_prefix}/redis/auth-token"
+  name                    = "${var.naming_prefix}/redis/auth-token-password"
   description             = "ElastiCache for Redis AUTH token"
   kms_key_id              = var.kms_key_arn
   recovery_window_in_days = var.environment == "prod" ? 30 : 0
