@@ -1962,3 +1962,202 @@ to the step numbers of the original draft.
 | Aurora deletion protection or final snapshot blocks `terraform destroy`                               | Failed teardown or orphaned snapshots    | Enable them only in `prod` (`var.environment`); disable before decommissioning                                                      |
 | ACM certificate missing or not validated                                                              | ALB HTTPS listener cannot be created     | Issue and validate the certificate before phase 8; pass its ARN through `var.acm_certificate_arn`                                   |
 | S3 endpoint policy too strict                                                                         | `dnf` or artifact downloads fail         | Keep the Amazon Linux repository statement; test T13 in dev                                                                         |
+
+## 15. Monitor ElastiCache Redis with CloudWatch
+
+### Key Metrics to Monitor
+
+ElastiCache automatically publishes metrics to CloudWatch every 60 seconds. The most important metrics fall into four
+categories:
+
+**Memory**:
+
+* `FreeableMemory` - available memory in bytes (alert when below 10% of total)
+* `BytesUsedForCache` - total bytes used for storing data
+* `SwapUsage` - should stay near zero; high swap causes latency spikes
+* `DatabaseMemoryUsagePercentage` - percentage of memory used (alert above 80%)
+
+**Performance**:
+
+* `CacheHits` and `CacheMisses` - track hit ratio
+* `GetTypeCmds` and `SetTypeCmds` - command rates
+* `CurrConnections` - active connections
+* `NewConnections` - connection rate (spikes indicate connection storms)
+
+**Replication**:
+
+* `ReplicationLag` - replica lag in seconds (alert above 10 seconds)
+* `ReplicationBytes` - replication traffic
+
+**Eviction**:
+
+* `Evictions` - keys evicted due to maxmemory policy (should usually be 0 for databases, acceptable for caches)
+* `Reclaimed` - expired keys reclaimed
+
+### Setting Up CloudWatch Alarms
+
+```
+# Alert when freeable memory drops below 100MB
+aws cloudwatch put-metric-alarm \
+  --alarm-name "ElastiCache-LowMemory" \
+  --alarm-description "ElastiCache Redis low memory" \
+  --metric-name FreeableMemory \
+  --namespace AWS/ElastiCache \
+  --statistic Average \
+  --period 300 \
+  --threshold 104857600 \
+  --comparison-operator LessThanThreshold \
+  --dimensions Name=ReplicationGroupId,Value=my-cluster \
+  --evaluation-periods 2 \
+  --alarm-actions arn:aws:sns:us-east-1:123456789012:ops-alerts
+
+# Alert on high replication lag
+aws cloudwatch put-metric-alarm \
+  --alarm-name "ElastiCache-ReplicationLag" \
+  --alarm-description "Redis replica falling behind" \
+  --metric-name ReplicationLag \
+  --namespace AWS/ElastiCache \
+  --statistic Maximum \
+  --period 60 \
+  --threshold 10 \
+  --comparison-operator GreaterThanThreshold \
+  --dimensions Name=ReplicationGroupId,Value=my-cluster \
+  --evaluation-periods 3 \
+  --alarm-actions arn:aws:sns:us-east-1:123456789012:ops-alerts
+
+# Alert on swap usage
+aws cloudwatch put-metric-alarm \
+  --alarm-name "ElastiCache-SwapUsage" \
+  --alarm-description "Redis is using swap - severe performance impact" \
+  --metric-name SwapUsage \
+  --namespace AWS/ElastiCache \
+  --statistic Average \
+  --period 60 \
+  --threshold 52428800 \
+  --comparison-operator GreaterThanThreshold \
+  --dimensions Name=ReplicationGroupId,Value=my-cluster \
+  --evaluation-periods 1 \
+  --alarm-actions arn:aws:sns:us-east-1:123456789012:ops-alerts
+```
+
+### Terraform Alarms Setup
+
+```
+locals {
+  cluster_id = "my-redis-cluster"
+  sns_arn    = aws_sns_topic.ops_alerts.arn
+}
+
+resource "aws_cloudwatch_metric_alarm" "redis_low_memory" {
+  alarm_name          = "redis-low-memory"
+  alarm_description   = "Redis freeable memory below 100MB"
+  namespace           = "AWS/ElastiCache"
+  metric_name         = "FreeableMemory"
+  statistic           = "Average"
+  period              = 300
+  threshold           = 104857600  # 100MB in bytes
+  comparison_operator = "LessThanThreshold"
+  evaluation_periods  = 2
+
+  dimensions = {
+    ReplicationGroupId = local.cluster_id
+  }
+
+  alarm_actions = [local.sns_arn]
+  ok_actions    = [local.sns_arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "redis_evictions" {
+  alarm_name          = "redis-evictions"
+  alarm_description   = "Redis is evicting keys - memory pressure"
+  namespace           = "AWS/ElastiCache"
+  metric_name         = "Evictions"
+  statistic           = "Sum"
+  period              = 300
+  threshold           = 100
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 3
+
+  dimensions = {
+    ReplicationGroupId = local.cluster_id
+  }
+
+  alarm_actions = [local.sns_arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "redis_cpu" {
+  alarm_name          = "redis-high-cpu"
+  alarm_description   = "Redis engine CPU above 80%"
+  namespace           = "AWS/ElastiCache"
+  metric_name         = "EngineCPUUtilization"
+  statistic           = "Average"
+  period              = 300
+  threshold           = 80
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 3
+
+  dimensions = {
+    ReplicationGroupId = local.cluster_id
+  }
+
+  alarm_actions = [local.sns_arn]
+}
+```
+
+### Creating a CloudWatch Dashboard
+
+```
+aws cloudwatch put-dashboard \
+  --dashboard-name "ElastiCache-Redis-Overview" \
+  --dashboard-body '{
+    "widgets": [
+      {
+        "type": "metric",
+        "properties": {
+          "title": "Cache Hit Rate",
+          "metrics": [
+            ["AWS/ElastiCache", "CacheHits", "ReplicationGroupId", "my-cluster"],
+            ["AWS/ElastiCache", "CacheMisses", "ReplicationGroupId", "my-cluster"]
+          ],
+          "period": 60,
+          "stat": "Sum",
+          "view": "timeSeries"
+        }
+      },
+      {
+        "type": "metric",
+        "properties": {
+          "title": "Memory Usage",
+          "metrics": [
+            ["AWS/ElastiCache", "FreeableMemory", "ReplicationGroupId", "my-cluster"],
+            ["AWS/ElastiCache", "BytesUsedForCache", "ReplicationGroupId", "my-cluster"]
+          ],
+          "period": 60,
+          "stat": "Average",
+          "view": "timeSeries"
+        }
+      }
+    ]
+  }'
+```
+
+### Setting Composite Alarms
+
+```
+resource "aws_cloudwatch_composite_alarm" "redis_critical" {
+  alarm_name        = "redis-critical"
+  alarm_description = "Redis cluster is in critical state"
+
+  alarm_rule = "ALARM(\"redis-low-memory\") OR ALARM(\"redis-high-cpu\") OR ALARM(\"redis-evictions\")"
+
+  alarm_actions = [aws_sns_topic.critical_alerts.arn]
+}
+```
+
+### Summary
+
+Effective ElastiCache Redis monitoring centers on four key metric groups: memory (FreeableMemory, SwapUsage),
+performance (CacheHits/Misses, connections), replication (ReplicationLag), and evictions. Set up CloudWatch alarms for
+memory below 10% of total, replication lag above 10 seconds, any swap usage, and high eviction rates. A CloudWatch
+dashboard combining these metrics gives you at-a-glance cluster health and allows quick identification of the root cause
+when performance degrades.
