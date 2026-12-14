@@ -1,12 +1,9 @@
 package com.ce.persons;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 
 /**
- * Maps {@code sattu_schema.Persons (PersonID int PK, FullName varchar(255), City varchar(255))}.
+ * Maps {@code public.Persons (PersonID int PK, FullName varchar(255), City varchar(255))}.
  * Unquoted identifiers in the DDL are folded to lower case by PostgreSQL, hence the lower-case names.
  */
 @Entity
@@ -14,6 +11,7 @@ import jakarta.persistence.Table;
 public class Persons {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "personid")
     private Integer personId;
 
@@ -27,8 +25,8 @@ public class Persons {
         // required by JPA
     }
 
-    public Persons(Integer personId, String fullName, String city) {
-        this.personId = personId;
+    // constructor for new rows: no id, the DB assigns it
+    public Persons(String fullName, String city) {
         this.fullName = fullName;
         this.city = city;
     }

@@ -308,9 +308,27 @@ Here’s a look at the improvements we saw after implementing Redis for caching:
 
 Errors are RFC 9457 problem JSON (400 validation, 404 not found, 409 conflict).
 
-* Health Check: ```GET http://alb-dns/health```
-* Create Persons: ```POST http://alb-dns/persons```
-* Get Persons: ```GET http://alb-dns/persons/{id}```
+* Health Check: ```GET http://<alb-dns>/health```
+* Create Persons: ```POST http://<alb-dns>/persons```
+* Get Persons: ```GET http://<alb-dns>/persons/{id}```
+
+```
+# list: should return the 100 seeded rows' first page
+curl -i "http://<alb-dns>/persons?size=5"
+
+# create: id is generated; expect 201, personId 101, and a Location header
+curl -i -X POST http://<alb-dns>/persons \
+  -H "Content-Type: application/json" \
+  -d '{"fullName":"Test User","city":"Quebec"}'
+
+# create with an id: expect 400
+curl -i -X POST http://<alb-dns>/persons \
+  -H "Content-Type: application/json" \
+  -d '{"personId":5,"fullName":"Nope"}'
+
+# read twice: first X-Cache: MISS, then X-Cache: HIT (if create cached it, the first may already be HIT)
+curl -i http://<alb-dns>/persons/101
+```
 
 1. checks Redis (`redisTemplate.opsForValue().get(key)`), returns on a **hit**
 2. on a **miss** calls the database loader

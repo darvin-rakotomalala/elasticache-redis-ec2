@@ -8,13 +8,15 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
+  sql:
+    init:
+      mode: always                       # default is "embedded" only, so it would skip Aurora
+      schema-locations: classpath:db/01_persons.sql
+
   jpa:
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
         jdbc:
-          lob:
-            non_contextual_creation: 'true'
           batch_size: '50'
         session:
           events:
@@ -26,7 +28,7 @@ spring:
   datasource:
     driver-class-name: com.amazonaws.secretsmanager.sql.AWSSecretsManagerPostgreSQLDriver
     url: jdbc-secretsmanager:postgresql://elasticache-redis-dev-aurora.cluster-conyo2aki51n.us-east-1.rds.amazonaws.com:5432/appdb
-    username: elasticache-redis-dev/aurora/master
+    username: elasticache-redis-dev/aurora/master-credentials
 
   main:
     lazy-initialization: 'true'
@@ -55,8 +57,8 @@ app:
       redis-port: /dev/elasticache-redis/redis/port
       db-writer-endpoint: /dev/elasticache-redis/db/writer-endpoint
     secrets: # Secrets Manager names (Terraform: <project>-<env>/...)
-      redis-auth-token: elasticache-redis-dev/redis/auth-token
-      db-credentials: elasticache-redis-dev/aurora/master
+      redis-auth-token: elasticache-redis-dev/redis/auth-token-password
+      db-credentials: elasticache-redis-dev/aurora/master-credentials
 
   redis:
     tls: true             # transit_encryption_mode = required
