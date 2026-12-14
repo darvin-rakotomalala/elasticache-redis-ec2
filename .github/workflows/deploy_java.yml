@@ -20,6 +20,8 @@ env:
   JAR_NAME: ${{ vars.JAR_NAME }}
   APP_DIR: ${{ vars.APP_DIR }}
   WORKING_DIR: 'elasticache-backend'
+  # Value of the EC2 "Name" tag to deploy to (wildcards allowed)
+  EC2_NAME_TAG: ${{ vars.EC2_NAME_TAG || 'elasticache-redis-dev-*' }}
 
 permissions:
   id-token: write       # Required for requesting the OIDC JWT
@@ -64,12 +66,47 @@ jobs:
             --sse-kms-key-id ${{ env.KMS_KEY_ARN }}
 
   # ---------------------------------------------------------------------
-  # Step 2 - Deploy the JAR from S3 onto each EC2 instance via SSM
+  # Step 2 - Discover the EC2 instances that are currently "running"
+  # ---------------------------------------------------------------------
+  discover:
+    name: discover-instances
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: dev
+    outputs:
+      instance_ids: ${{ steps.find.outputs.instance_ids }}
+    steps:
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6.1.0
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Find running instances
+        id: find
+        run: |
+          IDS=$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=$EC2_NAME_TAG" \
+                      "Name=instance-state-name,Values=running" \
+            --query "Reservations[].Instances[].InstanceId" \
+            --output json | jq -c 'sort')
+
+          if [ "$(echo "$IDS" | jq 'length')" -eq 0 ]; then
+            echo "::error::No running instances found with Name tag: $EC2_NAME_TAG"
+            exit 1
+          fi
+
+          echo "Deploying to: $IDS"
+          echo "instance_ids=$IDS" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------
+  # Step 3 - Deploy the JAR from S3 onto each EC2 instance via SSM
   #          One matrix job per instance, rolled out one at a time.
   # ---------------------------------------------------------------------
   deploy:
     name: deploy-app (${{ matrix.instance_id }})
-    needs: build
+    needs: discover
     # Don't deploy from pull requests - build/validate only
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -78,9 +115,7 @@ jobs:
       max-parallel: 1   # Rolling deploy: one instance at a time
       fail-fast: true   # Stop the rollout if an instance fails, so the rest keep the old version
       matrix:
-        instance_id:
-          - i-063d7a1908fa95d36
-          - i-0ad10d7dd2a4f575b
+        instance_id: ${{ fromJSON(needs.discover.outputs.instance_ids) }}
     env:
       INSTANCE_ID: ${{ matrix.instance_id }}
     steps:
