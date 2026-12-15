@@ -125,9 +125,6 @@ CloudTrail audits API activity.
 * Terraform >= 1.14
 * An AWS account with appropriate permissions
 * AWS CLI installed and configured
-* A validated ACM certificate in the target region for the ALB HTTPS listener
-* AWS CloudTrail enabled at the account level
-* An encrypted, versioned S3 bucket for remote Terraform state
 * JDK 21+ and Maven 3.6+
 * Git and a GitHub repository (used by GitHub Actions)
 * Basic understanding of Redis concepts
@@ -135,12 +132,12 @@ CloudTrail audits API activity.
 ### 🧰 Provision the infrastructure
 
 ```bash
-cd elasticache-redis-cluster/terraform
-terraform init
-terraform fmt -recursive
-terraform validate
-terraform plan -var-file="terraform.tfvars" -out=tfplan
-terraform apply tfplan
+$ cd elasticache-redis-ec2/terraform
+$ terraform init
+$ terraform fmt -recursive
+$ terraform validate
+$ terraform plan -var-file="terraform_dev.tfvars" -no-color -out=TFplan.JSON
+$ terraform apply -var-file="terraform_dev.tfvars" -auto-approve
 ```
 
 ![1-Outputs.png](Screenshot%20verification/1-Outputs.png)
