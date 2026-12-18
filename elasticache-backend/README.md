@@ -44,11 +44,11 @@ with microsecond latency.
 
 ### 🌐 High-Level Architecture
 
-![High-Level Architecture.png](High-Level%20Architecture.png)
+<img src="High-Level Architecture.png" alt="High-Level Architecture" width="500">
 
 ### 🏭 Production Architecture
 
-![Production Architecture.png](Production%20Architecture.png)
+<img src="Production Architecture.png" alt="Production Architecture" width="500">
 
 ---
 
@@ -113,7 +113,7 @@ curl -i -X POST http://<alb-dns>/persons \
 curl -i http://<alb-dns>/persons/101
 ```
 
-![Get Persons.png](Get%20Persons.png)
+<img src="Get Persons.png" alt="Get Persons" width="700">
 
 ---
 
@@ -121,7 +121,7 @@ curl -i http://<alb-dns>/persons/101
 
 Cache-aside is the most commonly used caching strategy: the application manages both the cache and the database.
 
-![Cache Aside Pattern.png](Cache%20Aside%20Pattern.png)
+<img src="Cache Aside Pattern.png" alt="Cache Aside Pattern" width="550">
 
 1. 🔎 Check Redis (`redisTemplate.opsForValue().get(key)`) and return on a **hit**
 2. 💾 On a **miss**, call the database loader
